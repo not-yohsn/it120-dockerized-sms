@@ -1,0 +1,38 @@
+# docker-compose.yml - multi-container setup: web application + PostgreSQL database.
+services:
+
+  # Database service (PostgreSQL). Data is persisted in a named volume.
+  db:
+    image: postgres:16
+    container_name: sms_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Web application service (Django + Gunicorn).
+  web:
+    build: .
+    container_name: sms_web
+    env_file:
+      - .env
+    environment:
+      # The web container reaches the database by its Compose service name.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    ports:
+      - "8000:8000"      # host:container - open http://localhost:8000
+    depends_on:
+      db:
+        condition: service_healthy
+
+# Named volume for database persistence across container restarts.
+volumes:
+  pgdata:
